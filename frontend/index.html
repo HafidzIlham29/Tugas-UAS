@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pre-Order Kantin</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; }
+    input, select, button { padding: 8px; margin: 4px 0; }
+    .order { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin: 8px 0; }
+    #pesan { color: #c00; }
+  </style>
+</head>
+<body>
+  <h1>Pre-Order Kantin Kampus</h1>
+
+  <form id="form">
+    <input id="nama" placeholder="Nama kamu" required>
+    <select id="menu"></select>
+    <input id="jumlah" type="number" value="1" min="1" max="20" required>
+    <button>Pesan</button>
+  </form>
+  <p id="pesan"></p>
+
+  <h2>Daftar Pesanan</h2>
+  <div id="daftar"></div>
+  <small>Dilayani oleh: <span id="server">-</span></small>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const NEXT = { "Diterima": "Dimasak", "Dimasak": "Siap Diambil" };
+
+    async function api(url, method = "GET", body) {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      el("server").textContent = res.headers.get("X-Handled-By");
+      const json = await res.json();
+      el("pesan").textContent = res.ok ? "" : json.data;
+      return json.data;
+    }
+
+    async function loadMenu() {
+      for (const m of await api("/menu")) {
+        el("menu").add(new Option(`${m.nama} - Rp${m.harga}`, m.id));
+      }
+    }
+
+    function tombol(teks, aksi) {
+      const b = document.createElement("button");
+      b.textContent = teks;
+      b.onclick = async () => { await aksi(); loadOrders(); };
+      return b;
+    }
+
+    async function loadOrders() {
+      const orders = await api("/orders");
+      el("daftar").replaceChildren();
+      for (const o of orders) {
+        const div = document.createElement("div");
+        div.className = "order";
+        const p = document.createElement("p");
+        p.textContent = `#${o.id} ${o.nama}: ${o.jumlah} x ${o.menu} (${o.status})`;
+        div.append(p);
+        const next = NEXT[o.status];
+        if (next) {
+          div.append(tombol(`Ubah ke ${next}`,
+            () => api(`/orders/${o.id}/status`, "PUT", { status: next })), " ");
+        }
+        div.append(tombol("Hapus", () => api(`/orders/${o.id}`, "DELETE")));
+        el("daftar").append(div);
+      }
+    }
+
+    el("form").onsubmit = async (e) => {
+      e.preventDefault();
+      await api("/orders", "POST", {
+        nama: el("nama").value,
+        menu_id: Number(el("menu").value),
+        jumlah: Number(el("jumlah").value)
+      });
+      loadOrders();
+    };
+
+    loadMenu();
+    loadOrders();
+  </script>
+</body>
+</html>
