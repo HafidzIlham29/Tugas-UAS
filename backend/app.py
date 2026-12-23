@@ -118,14 +118,6 @@ def delete_order(order_id):
         return reply("Pesanan tidak ditemukan", 404)
     return reply("Pesanan dihapus")
 
-# Hanya untuk mencoba di laptop, nanti tugas ini diambil Nginx
-@app.get("/")
-def home():
-    return app.send_static_file("index.html")
-
-
-app.static_folder = "../frontend"
-
 init_db()
 
 if __name__ == "__main__":
